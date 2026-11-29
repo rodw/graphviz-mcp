@@ -20,3 +20,6 @@ coverage.xml
 .coverage-docker/
 .coverage-all/
 .make/
+bundle/
+build/
+dist/

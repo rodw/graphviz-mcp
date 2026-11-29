@@ -7,6 +7,7 @@ call before the cap can fail it cleanly.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -20,6 +21,10 @@ TMPFS_MB = 256  # the /tmp:...size=256m tmpfs in every hardened command
 HEADROOM_MB = 256  # the server's own use (about 150 MB) plus a margin
 DOCS = ("README.md", "SECURITY.md", "docs/attribute-security-policy.md")
 LAUNCH_TARGETS = ("run-http", "run-stdio", "start")
+LAUNCHER = ROOT / "bundle" / "launcher"  # the Claude Desktop extension
+
+
+LAUNCHER_DEFAULTS = {"memory": "DEFAULT_CONTAINER_MEMORY", "pids-limit": "DEFAULT_PIDS_LIMIT"}
 
 
 def megabytes(size: str) -> int:
@@ -47,7 +52,14 @@ def sources(flag: str, makefile_name: str) -> dict[str, set[str]]:
     found = {doc: set(flag_values((ROOT / doc).read_text(), flag)) for doc in DOCS}
     found["tests/support/docker_image_ctl.py"] = {harness_value(flag)}
     found["Makefile"] = {make_default(makefile_name)}
+    found["bundle/launcher/config.js"] = {launcher_default(LAUNCHER_DEFAULTS[flag])}
     return found
+
+
+def launcher_default(constant: str) -> str:
+    m = re.search(rf"^const {constant} = '(\w+)';$", (LAUNCHER / "config.js").read_text(), re.M)
+    assert m, f"{constant} not found in config.js"
+    return m.group(1)
 
 
 @pytest.mark.parametrize(("flag", "var"), [("memory", "SERVICE_MEMORY"), ("pids-limit", "SERVICE_PIDS_LIMIT")])
@@ -77,3 +89,11 @@ def test_every_make_launch_path_applies_the_limits(target: str) -> None:
     m = re.search(rf"^{re.escape(target)}:.*?(?=^\S)", text, re.M | re.S)
     assert m, f"target {target} not found"
     assert "$(SERVICE_RESOURCE_ARGS)" in m.group(0)
+
+
+def test_the_extension_applies_the_same_hardening() -> None:
+    flags = json.loads((LAUNCHER / "hardening.json").read_text())
+    m = re.search(r"^SERVICE_HARDENING_ARGS \?= (.+)$", (ROOT / "Makefile").read_text(), re.M)
+    assert m
+    # The extension also cuts off the network, which the stdio server does not need.
+    assert sorted(flags) == sorted([*m.group(1).split(), "--network=none"])

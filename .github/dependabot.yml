@@ -12,3 +12,7 @@ updates:
     directory: /
     target-branch: develop
     schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /bundle/tooling
+    target-branch: develop
+    schedule: { interval: weekly }

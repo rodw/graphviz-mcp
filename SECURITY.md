@@ -41,6 +41,17 @@ docker run \
 
 See [docs/configuration.md](docs/configuration.md) for more information on the `GVMCP_*` configuration parameters.
 
+## The Claude Desktop extension
+
+The [extension](docs/claude-desktop.md) adds a launcher that runs on your computer, outside any container.
+
+* It runs with your user's privileges, and all it starts is the Docker CLI, with a fixed argument list and no shell. Access to Docker can be equivalent to root access (for example, membership of the `docker` group on Linux).
+* The **Docker program** setting runs whatever file it names.
+* The container gets the hardening shown above plus `--network=none`, `--init` (so that signals reach the server) and `--pull=never` (the image is downloaded separately). The only host file it can be given is your attribute policy file, read-only.
+* A released bundle pins the image by digest. Security fixes in the image therefore need a new bundle.
+* The bundle is not signed. Check it against the release's `.sha256` file or with `gh attestation verify`.
+* Choosing the `unrestricted` attribute policy lets graphs make Graphviz read files inside the container.
+
 ## Threats and controls
 
 | Threat | Control |

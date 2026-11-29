@@ -4,15 +4,16 @@
 # Written in POSIX sh (not Python) because Python is one of the things being checked.
 #
 # Required: python (>= requires-python in pyproject.toml, with the venv and ensurepip modules), docker (CLI, reachable
-# daemon, engine >= MIN_DOCKER_VERSION). Optional (a warning only): buildx, curl, git.
+# daemon, engine >= MIN_DOCKER_VERSION). Optional (a warning only): buildx, curl, git, node >= 24.
 #
 # Usage: scripts/check_prereqs.sh
-# Environment (the Makefile passes these): HOST_PYTHON_EXE, HOST_DOCKER_EXE, HOST_CURL_EXE, MIN_DOCKER_VERSION
+# Environment: HOST_PYTHON_EXE, HOST_DOCKER_EXE, HOST_CURL_EXE, HOST_NODE_EXE, MIN_DOCKER_VERSION
 # Exit status: 0 if every required check passed, 1 otherwise.
 
 PYTHON="${HOST_PYTHON_EXE:-python3}"
 DOCKER="${HOST_DOCKER_EXE:-docker}"
 CURL="${HOST_CURL_EXE-curl}"
+NODE="${HOST_NODE_EXE:-node}"
 MIN_DOCKER="${MIN_DOCKER_VERSION:-23.0}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -105,6 +106,17 @@ if have git; then
 	ok "git found"
 else
 	warn "git not found: the release tag check in 'make audit.release-version' will be skipped"
+fi
+
+if ! have "$NODE"; then
+	warn "$NODE not found: the Claude Desktop extension cannot be built or tested ('make test' includes its tests)"
+else
+	node_version="$("$NODE" --version 2>/dev/null)"
+	if version_ge "${node_version#v}" "24.0"; then
+		ok "node $node_version"
+	else
+		warn "node $node_version is older than 24: the Claude Desktop extension is only supported on node 24"
+	fi
 fi
 
 printf '\n'
