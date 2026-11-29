@@ -266,7 +266,7 @@ Make a directed graph acyclic by reversing edges. Use this to break cycles befor
 
 | Parameter | Flag | Type | Meaning |
 |---|---|---|---|
-| `n` | `-n` | boolean | Do not output the graph (-n); only the exit status reports cycles. |
+| `n` | `-n` | boolean | Do not output the graph (-n); return only whether the first graph has a cycle (self-loops are ignored). |
 | `v` | `-v` | boolean | Verbose messages on stderr (-v). |
 
 Flags not exposed: `-o` (writes to the server filesystem; output is returned as MCP content).
@@ -300,7 +300,7 @@ Decompose a graph into connected components. Use this to find or split disconnec
 |---|---|---|---|
 | `s` | `-s` | boolean | Silent (-s). |
 | `x` | `-x` | boolean | External (-x). |
-| `X` | `-X` | string (pattern `[#%][^\s]{1,200}`) | Extract a component: `#n`, `%name` and an optional `-f` suffix (-X). |
+| `X` | `-X` | string (pattern `^([#%][0-9]{1,9}(-[0-9]{0,9})?|[^#%].{0,199})$`) | Print only the selected components (-X): a node name for the component containing that node; `#i`, `#i-` or `#i-j` by component index, from 0; `%n`, `%n-` or `%n-m` by number of nodes. |
 | `C` | `-C` | boolean | Use clusters (-C). |
 | `e` | `-e` | boolean | Do not induce edges (-e). |
 | `n` | `-n` | boolean | Do not induce subgraphs (-n). |
@@ -547,7 +547,7 @@ Generate a graph of a chosen family (cycle, grid, tree, random, ...).
 | `k` | `-k` | integer (1..1500) | Complete graph with this many nodes (-k). |
 | `b` | `-b` | string (pattern `[0-9]{1,4},[0-9]{1,4}`) | Complete bipartite graph `x,y` (-b). |
 | `B` | `-B` | string (pattern `[0-9]{1,4},[0-9]{1,4}`) | Ball `x,y` (-B). |
-| `i` | `-i` | integer (1..5000) | Random graph with this many nodes (-i). |
+| `i` | `-i` | integer (1..5000) | Number of random rooted trees to generate; requires `R` (-i). |
 | `m` | `-m` | integer (1..500) | Triangular mesh (-m). |
 | `M` | `-M` | string (pattern `[0-9]{1,4},[0-9]{1,4}`) | Moebius strip `x,y` (-M). |
 | `n` | `-n` | string (pattern `[A-Za-z0-9_]{1,50}`) | Prefix for node names (-n). |

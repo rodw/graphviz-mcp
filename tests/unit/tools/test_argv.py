@@ -142,6 +142,17 @@ def test_gvgen_bounds_and_patterns() -> None:
             argv("gvgen", **kw)
 
 
+@pytest.mark.parametrize("selector", ["c", "my node", "a#1", "#0", "#1-", "#1-3", "%2", "%2-", "%2-3"])
+def test_ccomps_extract_accepts_node_names_indices_and_sizes(selector: str) -> None:
+    assert argv("ccomps", X=selector) == [f"-X{selector}"]
+
+
+@pytest.mark.parametrize("selector", ["", "#", "%", "%c", "#a", "#1-f", "%-2", "a\nb"])
+def test_ccomps_extract_rejects_malformed_selectors(selector: str) -> None:
+    with pytest.raises(ArgError):
+        argv("ccomps", X=selector)
+
+
 def test_empty_string_for_attached_flag_rejected() -> None:
     with pytest.raises(ArgError):
         argv("dot", T="")

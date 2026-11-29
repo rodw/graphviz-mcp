@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..capabilities import Capabilities
@@ -158,7 +158,13 @@ class ToolService:
         if not res.stdout.strip() and re.search(r"(?m)^Error:", err):
             # some tools exit 1 on success, so an "Error:" line with no output is what marks a failure
             raise ToolFailure("graphviz", f"{prog.name} failed: {err.strip()[-2000:]}")
-        return self._shape(prog, fmt, res.stdout, err)
+        stdout = res.stdout
+        if prog.status_report is not None:
+            param, messages = prog.status_report
+            if args.get(param):
+                stdout = dict(messages)[res.returncode].encode()
+                prog = replace(prog, output="text")  # a sentence, not DOT to split into graphs
+        return self._shape(prog, fmt, stdout, err)
 
     def _shape(self, prog: Program, fmt: str, stdout: bytes, err: str) -> ToolResult:
         if prog.output == "format":
