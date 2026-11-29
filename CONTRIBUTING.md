@@ -48,6 +48,19 @@ The Dockerfile requires an `APP_VERSION` build argument, so a bare `docker build
 
 `docs/graphviz-tools.md` and `THIRD_PARTY_NOTICES.md` are generated. After you change a tool spec, run `make update.docs.tools-md`. After you change dependencies, run `make update.docs.notices-md`. `make update` refreshes everything, and `make audit.docs` fails if a generated file is out of date. When `pyproject.toml` dependencies change, `make install.python.reinstall-deps` regenerates `requirements.lock`.
 
+### The Claude Desktop extension
+
+`bundle/` holds the launcher (`bundle/launcher/`, plain Node.js with no dependencies), its tests and the manifest template. It needs Node.js 24 on your machine. `bundle/tooling/` pins the `mcpb` command used to validate and pack.
+
+| Target | What it does |
+|---|---|
+| `make test.bundle` | launcher tests against a fake Docker (part of `make test`) |
+| `make audit.bundle` | stage the extension and validate its manifest |
+| `make build.bundle` | build `dist/graphviz-mcp-<version>.mcpb` |
+| `make update.bundle-icon` | redraw `bundle/icon.png` from `bundle/icon.dot` |
+
+Staging runs the image to capture its tools, resources and prompts, which the launcher lists while Docker or the image is not ready. By default that is the published image. To build against your local one, run `make build` first, then `make build.bundle BUNDLE_REPOSITORY=graphviz-mcp`.
+
 ## Project structure
 
 ```
@@ -68,7 +81,8 @@ docs/
   web-ui.md                     the Web UI (screenshots are in docs/screenshots/)
   configuration.md              GVMCP_* environment variables
   attribute-security-policy.md  how to choose an attribute policy
-scripts/        doc generators, license check, release version check, prerequisite check
+bundle/         the Claude Desktop extension (MCP Bundle): launcher, tests, manifest template
+scripts/        doc generators, license check, release version check, bundle build, prerequisite check
 tests/          unit tests, Docker image integration tests, golden fixtures
 .github/        CI and release workflows, Dependabot and release notes configuration
 ```
@@ -77,7 +91,7 @@ tests/          unit tests, Docker image integration tests, golden fixtures
 
 ## Continuous integration
 
-[ci.yml](.github/workflows/ci.yml) runs on pushes to `main`, `develop`, `release/**` and `hotfix/**`, and on every pull request. It runs lint, type checks, unit tests (with the unit coverage minimum) and the license check, then lints the Dockerfile. It also builds the image on amd64 and arm64 and runs the image tests, a Trivy scan and a size check on each. On amd64 it then re-runs the image tests against a coverage-instrumented image and enforces the image and combined coverage minimums.
+[ci.yml](.github/workflows/ci.yml) runs on pushes to `main`, `develop`, `release/**` and `hotfix/**`, and on every pull request. It runs lint, type checks, unit tests (with the unit coverage minimum) and the license check, then lints the Dockerfile. It runs the extension launcher's tests on Linux, macOS and Windows. It also builds the image on amd64 and arm64 and runs the image tests, a Trivy scan and a size check on each. On amd64 it then re-runs the image tests against a coverage-instrumented image and enforces the image and combined coverage minimums.
 
 The Dockerfile pins the base image by digest and the Graphviz source by SHA-256, and the final stage has no compiler. Dependabot opens its update pull requests against `develop`.
 
@@ -125,4 +139,4 @@ Pushing a `vX.Y.Z` tag on `main` starts [release.yml](.github/workflows/release.
 
 If `main` and `develop` require pull requests, push the release branch and merge it through pull requests instead, then push the tag once `main` has the release commit.
 
-The workflow checks that the tagged commit is on `main`, that the tag matches the project version, and that [ci.yml](.github/workflows/ci.yml) has a successful run for that commit (it waits for one that is still in progress; if CI failed, fix it and re-run the workflow or tag again). It builds the image for amd64 and arm64, scans each pushed image with the same Trivy and size checks as CI (a failed scan stops the release before any tag is created, leaving only an untagged image in the registry), publishes it to `ghcr.io/rodw/graphviz-mcp` as `X.Y.Z`, `X.Y` and `latest`, and creates a GitHub Release with generated notes. A tag with a suffix, such as `v1.0.0-rc1`, becomes a pre-release and leaves `latest` alone. It still has to be on `main`.
+The workflow checks that the tagged commit is on `main`, that the tag matches the project version, and that [ci.yml](.github/workflows/ci.yml) has a successful run for that commit (it waits for one that is still in progress; if CI failed, fix it and re-run the workflow or tag again). It builds the image for amd64 and arm64, scans each pushed image with the same Trivy and size checks as CI (a failed scan stops the release before any tag is created, leaving only an untagged image in the registry), publishes it to `ghcr.io/rodw/graphviz-mcp` as `X.Y.Z`, `X.Y` and `latest`, builds the Claude Desktop extension pinned to that image's digest (without logging in to the registry, so the image must be public), and creates a GitHub Release with generated notes, the `.mcpb` file and its checksum. A tag with a suffix, such as `v1.0.0-rc1`, becomes a pre-release and leaves `latest` alone. It still has to be on `main`.

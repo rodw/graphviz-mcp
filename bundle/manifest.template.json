@@ -1,0 +1,124 @@
+{
+  "manifest_version": "0.3",
+  "name": "graphviz-mcp",
+  "display_name": "Graphviz",
+  "description": "Draw, check, analyze and convert graphs with the Graphviz tool suite, run locally in Docker.",
+  "long_description": "Renders diagrams from the DOT language and exposes the Graphviz analysis and conversion programs as tools.\n\n**Requires Docker.** Docker Desktop (macOS, Windows, Linux) or Docker Engine (Linux) must be installed and running. The extension runs the published graphviz-mcp container with no network access, a read-only filesystem and no Linux capabilities. The container image is downloaded from ghcr.io on first use.\n\nEvery setting is optional: leave a field blank to use the default.",
+  "author": { "name": "Rod Waldhoff" },
+  "repository": { "type": "git", "url": "https://github.com/rodw/graphviz-mcp.git" },
+  "homepage": "https://github.com/rodw/graphviz-mcp",
+  "documentation": "https://github.com/rodw/graphviz-mcp/blob/main/docs/claude-desktop.md",
+  "support": "https://github.com/rodw/graphviz-mcp/issues",
+  "privacy_policies": ["https://github.com/rodw/graphviz-mcp#privacy-policy"],
+  "license": "MIT",
+  "keywords": ["graphviz", "dot", "diagram", "graph", "gv", "visualization"],
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "launcher/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/launcher/index.js"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=24.0.0" }
+  },
+  "user_config": {
+    "GVMCP_DOCKER_PATH": {
+      "type": "file",
+      "title": "Docker program",
+      "description": "Full path of the docker command. Blank: found on PATH."
+    },
+    "GVMCP_ATTR_POLICY": {
+      "type": "string",
+      "title": "Attribute policy",
+      "description": "denylist (default), allowlist (stricter) or unrestricted (no checks; Graphviz may read files inside the container).",
+      "default": ""
+    },
+    "GVMCP_ATTR_POLICY_FILE": {
+      "type": "file",
+      "title": "Attribute policy file",
+      "description": "Your own policy TOML file, mounted read-only into the container."
+    },
+    "GVMCP_TIMEOUT_S": {
+      "type": "string",
+      "title": "Time limit per call (seconds)",
+      "description": "Default 30.",
+      "default": ""
+    },
+    "GVMCP_CONTAINER_MEMORY": {
+      "type": "string",
+      "title": "Container memory",
+      "description": "For example 2g or 1536m. Default 5g; minimum 1024m.",
+      "default": ""
+    },
+    "GVMCP_MEMORY_MB": {
+      "type": "string",
+      "title": "Memory limit per Graphviz run (MB)",
+      "description": "Default 4096, lowered to fit a smaller container. 0 disables it.",
+      "default": ""
+    },
+    "GVMCP_CONTAINER_PIDS_LIMIT": {
+      "type": "string",
+      "title": "Container process limit",
+      "description": "Default 512.",
+      "default": ""
+    },
+    "GVMCP_CONCURRENCY": {
+      "type": "string",
+      "title": "Concurrent Graphviz runs",
+      "description": "Default: the number of CPUs Docker provides.",
+      "default": ""
+    },
+    "GVMCP_QUEUE_SIZE": {
+      "type": "string",
+      "title": "Queued calls",
+      "description": "Default: four times the concurrency.",
+      "default": ""
+    },
+    "GVMCP_QUEUE_WAIT_S": {
+      "type": "string",
+      "title": "Longest wait in the queue (seconds)",
+      "description": "Default 30.",
+      "default": ""
+    },
+    "GVMCP_MAX_INPUT_BYTES": {
+      "type": "string",
+      "title": "Largest input (bytes)",
+      "description": "Default 1000000.",
+      "default": ""
+    },
+    "GVMCP_MAX_OUTPUT_BYTES": {
+      "type": "string",
+      "title": "Largest output (bytes)",
+      "description": "Default 20000000.",
+      "default": ""
+    },
+    "GVMCP_MAX_STDERR_BYTES": {
+      "type": "string",
+      "title": "Largest error output (bytes)",
+      "description": "Default 64000.",
+      "default": ""
+    },
+    "GVMCP_RASTER_PREFLIGHT": {
+      "type": "string",
+      "title": "Check image size before rendering",
+      "description": "true (default) or false.",
+      "default": ""
+    },
+    "GVMCP_MAX_RASTER_PIXELS": {
+      "type": "string",
+      "title": "Largest rendered image (pixels)",
+      "description": "Default 50000000.",
+      "default": ""
+    },
+    "GVMCP_LOG_LEVEL": {
+      "type": "string",
+      "title": "Log level",
+      "description": "DEBUG, INFO (default), WARNING or ERROR.",
+      "default": ""
+    }
+  }
+}

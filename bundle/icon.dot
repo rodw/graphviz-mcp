@@ -1,0 +1,19 @@
+// source of icon.png (512x512). Regenerate with `make update.bundle-icon`
+digraph icon {
+  bgcolor="transparent"
+  size="6,6!"
+  ratio=fill
+  dpi=72
+  viewport="512,512,1"
+  margin=0
+  nodesep=0.6
+  ranksep=0.2
+  node [shape=circle, style=filled, label="", fixedsize=true, width=1.1, penwidth=2, color="#012351"]
+  edge [color="#012351", penwidth=10, arrowsize=1.8]
+  A [fillcolor="#f5ad25"]
+  B [fillcolor="#02d03c"]
+  C [fillcolor="#ff5d16"]
+  D [fillcolor="#3d2072"]
+  A -> B -> D
+  A -> C -> D
+  }

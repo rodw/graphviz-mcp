@@ -1,0 +1,8 @@
+{
+  "name": "graphviz-mcp-bundle-tooling",
+  "private": true,
+  "description": "Pins the CLI that validates and packs the MCP Bundle. Not shipped.",
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2"
+  }
+}

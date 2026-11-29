@@ -18,3 +18,5 @@ coverage.xml
 .make/
 
 .DS_Store
+
+node_modules/
