@@ -51,6 +51,9 @@ class Program:
     params: tuple[Param, ...] = ()
     excluded: tuple[tuple[str, str], ...] = ()  # (usage token prefix, reason it is not exposed)
     ok_returncodes: tuple[int, ...] = (0,)
+    # (parameter, ((exit status, message), ...)): with that parameter set the program's answer is only its
+    # exit status, so the matching message is returned as the output.
+    status_report: tuple[str, tuple[tuple[int, str], ...]] | None = None
     input_doc: str = "The graph in DOT language."
     tokens_extra: tuple[str, ...] = field(default=())
 
@@ -174,9 +177,17 @@ PROCESSING: tuple[Program, ...] = (
     _proc(
         "acyclic",
         "Make a directed graph acyclic by reversing edges. Use this to break cycles before a layered layout.",
-        (sw("n", "Do not output the graph (-n); only the exit status reports cycles."), V),
+        (
+            sw(
+                "n",
+                "Do not output the graph (-n); return only whether the first graph has a cycle "
+                "(self-loops are ignored).",
+            ),
+            V,
+        ),
         excluded=(_O_EXCL,),
         ok_returncodes=(0, 1),
+        status_report=("n", ((0, "The graph is acyclic."), (1, "The graph has cycles."))),
     ),
     _proc(
         "bcomps",
@@ -200,8 +211,9 @@ PROCESSING: tuple[Program, ...] = (
             att(
                 "X",
                 "str",
-                "Extract a component: `#n`, `%name` and an optional `-f` suffix (-X).",
-                pattern=r"[#%][^\s]{1,200}",
+                "Print only the selected components (-X): a node name for the component containing that node; "
+                "`#i`, `#i-` or `#i-j` by component index, from 0; `%n`, `%n-` or `%n-m` by number of nodes.",
+                pattern=r"^([#%][0-9]{1,9}(-[0-9]{0,9})?|[^#%].{0,199})$",
             ),
             sw("C", "Use clusters (-C)."),
             sw("e", "Do not induce edges (-e)."),
@@ -456,7 +468,7 @@ GENERATORS: tuple[Program, ...] = (
             att("k", "int", "Complete graph with this many nodes (-k).", minimum=1, maximum=1500),
             att("b", "str", "Complete bipartite graph `x,y` (-b).", pattern=rf"{_POS},{_POS}"),
             att("B", "str", "Ball `x,y` (-B).", pattern=rf"{_POS},{_POS}"),
-            att("i", "int", "Random graph with this many nodes (-i).", minimum=1, maximum=5000),
+            att("i", "int", "Number of random rooted trees to generate; requires `R` (-i).", minimum=1, maximum=5000),
             att("m", "int", "Triangular mesh (-m).", minimum=1, maximum=500),
             att("M", "str", "Moebius strip `x,y` (-M).", pattern=rf"{_POS},{_POS}"),
             att("n", "str", "Prefix for node names (-n).", pattern=r"[A-Za-z0-9_]{1,50}"),
