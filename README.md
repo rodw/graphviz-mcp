@@ -63,6 +63,12 @@ See `make help` for a list of additional build targets.
 
 See [contributing](#contributing) for more information about working with the raw source.
 
+### Claude Desktop extension
+
+With Docker installed and running, download `graphviz-mcp-<version>.mcpb` from the
+[latest release](https://github.com/rodw/graphviz-mcp/releases/latest) and double-click it. The extension runs the
+published image for you. See [docs/claude-desktop.md](docs/claude-desktop.md) for settings and troubleshooting.
+
 ### Connect a client
 
 #### HTTP transport
@@ -176,6 +182,17 @@ Graphviz-MCP treats all input as untrusted and enforces a strict access policy b
 However Graphviz-MCP is NOT hardened for deployment on the public internet. It has no TLS or authentication support, and only the most rudimentary rate-limiting capabilities. It is designed to be run on a single machine or private network, used by a trusted operator.
 
 See [SECURITY.md](SECURITY.md) and [docs/attribute-security-policy.md](docs/attribute-security-policy.md) for more information.
+
+## Privacy Policy
+
+This policy covers the graphviz-mcp server, its Docker image and its Claude Desktop extension.
+
+* **Data collection:** none. There is no telemetry or analytics, and the authors receive nothing from your use of it.
+* **Use and storage:** graphs you send are processed on the machine running the server. Each call works in a temporary directory that is deleted when the call ends. Logs go to standard error (in Claude Desktop, the extension's log file on your computer) and record the tool, status, duration, sizes and the reason for a rejection, never graph contents.
+* **Third-party sharing:** none. The extension runs the container with no network access. The only network use is Docker downloading the image from the GitHub Container Registry (`ghcr.io`), which receives the usual request data, such as your IP address, under [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+* **Retention:** the server keeps nothing after a call. Log files are kept and removed by the application or system that collects them.
+* **Your assistant:** what you type, and what the tools return to your AI client, are handled under that client's own privacy policy.
+* **Contact:** open an issue at <https://github.com/rodw/graphviz-mcp/issues>. For security issues, see [SECURITY.md](SECURITY.md).
 
 ## Contributing
 

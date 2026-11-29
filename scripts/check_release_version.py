@@ -6,7 +6,10 @@ The version in pyproject.toml is the single source of truth. This checks that:
 * the git release tag (when there is one) is ``v<version>``;
 * the Dockerfile takes ``APP_VERSION`` as a build arg without a hardcoded default;
 * the Makefile and every ``docker/build-push-action`` step in .github/workflows pass ``APP_VERSION``;
-* version-pinned image references (``graphviz-mcp:X.Y.Z``) and ``docker build`` commands in the docs agree.
+* version-pinned image references (``graphviz-mcp:X.Y.Z``), bundle file names (``graphviz-mcp-X.Y.Z.mcpb``) and
+  ``docker build`` commands in the docs agree;
+* the Claude Desktop extension under bundle/ states no version or image digest of its own (the build adds them), and
+  the release workflow requires a digest.
 
 Usage: python scripts/check_release_version.py [--tag vX.Y.Z] [--require-tag]
 
@@ -18,6 +21,7 @@ unless ``--require-tag`` is given.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -28,6 +32,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 IMAGE_REF = re.compile(r"graphviz-mcp:(\d+\.\d+\.\d+[0-9A-Za-z.-]*)")
+BUNDLE_REF = re.compile(r"graphviz-mcp-(\d+\.\d+\.\d+[0-9A-Za-z.-]*?)\.mcpb")
+IMAGE_DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 DOC_FILES = [
     "README.md",
     "CONTRIBUTING.md",
@@ -72,6 +78,19 @@ def workflow_steps(text: str) -> list[str]:
     return ["\n".join(s) for s in steps]
 
 
+def bundle_failures() -> list[str]:
+    bundle = ROOT / "bundle"
+    failures = []
+    if "version" in json.loads((bundle / "manifest.template.json").read_text()):
+        failures.append("bundle/manifest.template.json: remove `version`; the build takes it from pyproject.toml")
+    if (bundle / "launcher" / "build-info.json").exists():
+        failures.append("bundle/launcher/build-info.json is generated and must not be in the source tree")
+    for path in [*sorted((bundle / "launcher").glob("*")), bundle / "manifest.template.json"]:
+        if path.is_file() and IMAGE_DIGEST.search(path.read_text()):
+            failures.append(f"{path.relative_to(ROOT)}: an image digest is hardcoded")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tag", help="release tag to check against (default: autodetect)")
@@ -112,6 +131,9 @@ def main() -> int:
     for name in DOC_FILES:
         text = (ROOT / name).read_text()
         for n, line in enumerate(text.splitlines(), 1):
+            for ref in BUNDLE_REF.findall(line):
+                if ref != version:
+                    failures.append(f"{name}:{n}: bundle file graphviz-mcp-{ref}.mcpb != {version}")
             for ref in IMAGE_REF.findall(line):
                 if ref != version:
                     failures.append(f"{name}:{n}: image reference graphviz-mcp:{ref} != {version}")
@@ -121,6 +143,10 @@ def main() -> int:
                 and "APP_VERSION" not in line
             ):
                 failures.append(f"{name}:{n}: `docker build` without --build-arg APP_VERSION")
+
+    failures += bundle_failures()
+    if "--require-digest" not in (ROOT / ".github" / "workflows" / "release.yml").read_text():
+        failures.append(".github/workflows/release.yml: the bundle must be built with --require-digest")
 
     for f in failures:
         print(f"FAIL {f}", file=sys.stderr)

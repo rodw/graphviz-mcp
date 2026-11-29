@@ -127,6 +127,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.index.outputs.digest }}
     steps:
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -160,27 +162,86 @@ jobs:
           # the GHCR package page needs these annotations on the index itself
           docker buildx imagetools inspect --raw ${{ env.DOCKER_IMAGE }}:${{ steps.meta.outputs.version }} \
             | jq -e '.annotations["org.opencontainers.image.description"] | length > 0'
+      - name: Read the index digest
+        id: index
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          digest="$(docker buildx imagetools inspect "${DOCKER_IMAGE,,}:$VERSION" --format '{{.Manifest.Digest}}')"
+          [[ "$digest" == sha256:* ]] || { echo "::error::no digest for $VERSION" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  # No registry login here: the job also proves that users can pull the image anonymously.
+  bundle:
+    name: Build the Claude Desktop extension
+    needs: manifest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # for the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Build the bundle, pinned to the image just published
+        env:
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+        run: |
+          make build.bundle HOST_PYTHON_EXE=python BUNDLE_REPOSITORY="${DOCKER_IMAGE,,}" BUNDLE_DIGEST="$DIGEST" \
+            BUNDLE_BUILD_ARGS=--require-digest
+      - name: Smoke test the launcher against the pinned image
+        run: |
+          request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"release","version":"0"}}}'
+          # Hold the input open until the reply has had time to arrive.
+          response="$( (printf '%s\n' "$request"; sleep 20) | node build/mcpb/launcher/index.js)"
+          grep -q '"graphviz-mcp"' <<< "$response"
+      - name: Checksum
+        working-directory: dist
+        run: for f in *.mcpb; do sha256sum "$f" > "$f.sha256"; done
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: dist/*.mcpb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-bundle
+          path: dist/*.mcpb*
+          if-no-files-found: error
 
   github-release:
     name: Create the GitHub Release
-    needs: manifest
+    needs: [manifest, bundle]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write # only this job may write to the repository (to create the release)
     steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: mcp-bundle
+          path: dist
       - name: Create the release (notes are generated from merged PRs; see .github/release.yml)
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # Re-running the workflow must not fail because the release already exists.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "Release $TAG already exists; nothing to do."
+          # Re-running the workflow must not fail because the release already exists: add only the files it lacks,
+          # and never replace one that people may have downloaded.
+          if present="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2> /dev/null)"; then
+            for f in dist/*; do
+              grep -qxF "$(basename "$f")" <<< "$present" \
+                || gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"
+            done
             exit 0
           fi
           flags=(--verify-tag --generate-notes)
           [[ "$TAG" == *-* ]] && flags+=(--prerelease)
           image="${DOCKER_IMAGE,,}:${TAG#v}"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
-            --notes "Docker image: \`docker pull ${image}\`" "${flags[@]}"
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes "Docker image: \`docker pull ${image}\`. Claude Desktop extension: the \`.mcpb\` file below (needs Docker)." \
+            "${flags[@]}"

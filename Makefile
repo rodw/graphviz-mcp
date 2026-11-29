@@ -25,7 +25,8 @@ MAKEFLAGS += --no-builtin-rules
 .PHONY: update.docs update.docs.tools-md update.docs.notices-md
 .PHONY: update.test-fixtures update.test-fixtures.golden update.attribute-list
 .PHONY: build build.docker-image build.docker-image-coverage rebuild.docker-image
-.PHONY: test test.unit test.docker-image
+.PHONY: test test.unit test.docker-image test.bundle
+.PHONY: build.bundle audit.bundle update.bundle-icon clean.bundle
 .PHONY: test-coverage test-coverage.unit test-coverage.unit-run test-coverage.docker-image test-coverage.docker-image-run
 .PHONY: test-coverage.all-run
 .PHONY: run run-http run-stdio start stop restart status logs
@@ -43,6 +44,8 @@ HOST_DOCKER_EXE ?= docker
 MIN_DOCKER_VERSION ?= 23.0
 HOST_PYTHON_EXE ?= $(shell command -v python3.13 2>/dev/null || command -v python3 2>/dev/null || command -v python 2>/dev/null || echo python)
 HOST_CURL_EXE ?= curl
+HOST_NODE_EXE ?= node
+HOST_NPM_EXE ?= npm
 VENV_DIR ?= .venv
 VENV_BIN_DIR ?= ${VENV_DIR}/bin
 VENV_PYTHON_EXE ?= ${VENV_BIN_DIR}/python
@@ -102,6 +105,17 @@ TRIVY_EXIT_CODE ?= 1
 TRIVY_CACHE_VOLUME ?= $(DOCKER_IMAGE_NAME)-trivy-cache
 #------------------------------------------------------------------------------
 
+# MCP Bundle (Claude Desktop extension). The bundle runs BUNDLE_REPOSITORY@BUNDLE_DIGEST, or, with no digest,
+# BUNDLE_REPOSITORY:<version>. For a bundle that runs the locally built image: make build.bundle BUNDLE_REPOSITORY=graphviz-mcp
+BUNDLE_REPOSITORY ?= ghcr.io/rodw/graphviz-mcp
+BUNDLE_DIGEST ?=
+BUNDLE_BUILD_ARGS ?=
+BUNDLE_STAGE_DIR := build/mcpb
+BUNDLE_FILE = dist/$(APP_NAME)-$(APP_VERSION).mcpb
+BUNDLE_TOOLING_DIR := bundle/tooling
+MCPB_EXE = $(BUNDLE_TOOLING_DIR)/node_modules/.bin/mcpb
+#------------------------------------------------------------------------------
+
 #-------------------------------------------------- util: freshness tracking --
 # (to force a step, delete its stamp, or run `make -B <target>`)
 STAMP_DIR ?= .make
@@ -110,6 +124,7 @@ DOCKER_IMAGE_STAMP := $(STAMP_DIR)/docker-image.stamp
 DOCKER_COVERAGE_IMAGE_STAMP := $(STAMP_DIR)/docker-coverage-image.stamp
 NOTICES_STAMP := $(STAMP_DIR)/notices.stamp
 GOLDEN_STAMP := $(STAMP_DIR)/golden.stamp
+BUNDLE_TOOLING_STAMP := $(STAMP_DIR)/bundle-tooling.stamp
 HADOLINT_STAMP_PREFIX = $(STAMP_DIR)/hadolint-$(HADOLINT_IMAGE_TAG)-$(HADOLINT_FAILURE_THRESHOLD)
 DOCKER_BUILD_ARGS ?=
 SRC_FILES = $(eval SRC_FILES := $$(shell find src -type f ! -path '*/__pycache__/*' ! -name '*.pyc'))$(SRC_FILES)
@@ -326,7 +341,10 @@ $(GOLDEN_STAMP): $(DOCKER_IMAGE_STAMP) $(PYTHON_DEPS_STAMP) tests/integration/te
 
 
 #---------------------------------------------------------------------- test --
-test: test.unit test.docker-image ## run all tests
+test: test.unit test.bundle test.docker-image ## run all tests
+
+test.bundle: # tests of the MCP Bundle launcher (needs node, not docker)
+	"${HOST_NODE_EXE}" --test bundle/test/*.test.js
 
 test.unit: $(PYTHON_DEPS_STAMP) # fast tests, no docker (the `docker_image`-marked tests are excluded by pytest's default addopts)
 	"${VENV_PYTEST_EXE}" $(PYTEST_ARGS)
@@ -466,8 +484,32 @@ logs: docker.check-daemon ## tail the HTTP server logs
 #------------------------------------------------------------------------------
 
 
+#---------------------------------------------------------------- mcp bundle --
+build.bundle: audit.bundle ## build the Claude Desktop extension (.mcpb) in dist/
+	@mkdir -p dist
+	"$(MCPB_EXE)" pack "$(BUNDLE_STAGE_DIR)" "$(BUNDLE_FILE)"
+
+# staging runs the image to capture its tool list, so the image must exist locally or be pullable
+audit.bundle: $(BUNDLE_TOOLING_STAMP) # stage the extension and validate its manifest (needs node and docker)
+	"${HOST_PYTHON_EXE}" scripts/build_mcpb.py --out "$(BUNDLE_STAGE_DIR)" --docker "${HOST_DOCKER_EXE}" \
+		--repository "$(BUNDLE_REPOSITORY)" $(if $(BUNDLE_DIGEST),--digest "$(BUNDLE_DIGEST)") $(BUNDLE_BUILD_ARGS)
+	"$(MCPB_EXE)" validate "$(BUNDLE_STAGE_DIR)/manifest.json"
+
+$(BUNDLE_TOOLING_STAMP): $(BUNDLE_TOOLING_DIR)/package.json $(BUNDLE_TOOLING_DIR)/package-lock.json
+	cd "$(BUNDLE_TOOLING_DIR)" && "${HOST_NPM_EXE}" ci --ignore-scripts --no-audit --no-fund
+	@mkdir -p "$(STAMP_DIR)" && touch "$@"
+
+update.bundle-icon: $(DOCKER_IMAGE_STAMP) # redraw bundle/icon.png from bundle/icon.dot
+	"${HOST_DOCKER_EXE}" run --rm -i --network=none --entrypoint dot $(DOCKER_IMAGE_NAME):dev -Tpng < bundle/icon.dot > bundle/icon.png
+
+clean.bundle: # remove the extension's build output and packaging tools
+	rm -rf build/mcpb build/test-bundle $(BUNDLE_TOOLING_DIR)/node_modules "$(BUNDLE_TOOLING_STAMP)"
+	rm -f dist/*.mcpb dist/*.mcpb.sha256
+#------------------------------------------------------------------------------
+
+
 #--------------------------------------------------------------------- clean --
-clean: clean.python clean.test clean.stamps clean.macos ## remove generated artifacts (keeps venv and docker images)
+clean: clean.python clean.test clean.bundle clean.stamps clean.macos ## remove generated artifacts (keeps venv and docker images)
 
 clean-all: clean clean.python.venv clean.docker ## remove all generated artifacts (including venv and docker images)
 
