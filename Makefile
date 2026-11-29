@@ -495,6 +495,13 @@ audit.bundle: $(BUNDLE_TOOLING_STAMP) # stage the extension and validate its man
 		--repository "$(BUNDLE_REPOSITORY)" $(if $(BUNDLE_DIGEST),--digest "$(BUNDLE_DIGEST)") $(BUNDLE_BUILD_ARGS)
 	"$(MCPB_EXE)" validate "$(BUNDLE_STAGE_DIR)/manifest.json"
 
+# re-sync the lockfile when package.json is newer; versions already locked are kept unless package.json requires otherwise
+# (touch: npm may leave an up-to-date lockfile unwritten; .PRECIOUS: never let .DELETE_ON_ERROR remove this tracked file)
+.PRECIOUS: $(BUNDLE_TOOLING_DIR)/package-lock.json
+$(BUNDLE_TOOLING_DIR)/package-lock.json: $(BUNDLE_TOOLING_DIR)/package.json
+	cd "$(BUNDLE_TOOLING_DIR)" && "${HOST_NPM_EXE}" install --package-lock-only --ignore-scripts --no-audit --no-fund
+	@touch "$@"
+
 $(BUNDLE_TOOLING_STAMP): $(BUNDLE_TOOLING_DIR)/package.json $(BUNDLE_TOOLING_DIR)/package-lock.json
 	cd "$(BUNDLE_TOOLING_DIR)" && "${HOST_NPM_EXE}" ci --ignore-scripts --no-audit --no-fund
 	@mkdir -p "$(STAMP_DIR)" && touch "$@"
