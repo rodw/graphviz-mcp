@@ -221,7 +221,7 @@ jobs:
     permissions:
       contents: write # only this job may write to the repository (to create the release)
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: mcp-bundle
           path: dist
