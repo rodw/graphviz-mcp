@@ -82,11 +82,13 @@ LABEL org.opencontainers.image.title="graphviz-mcp" \
       io.github.rodw.graphviz-mcp.graphviz.version="${GV_VERSION}"
 # INSTALL RUNTIME DEPENDENCIES
 # (unpinned; see the note at the end of this file)
+# libzstd1 ships in the base image; naming it here upgrades it to the fixed
+# version (CVE-2026-124851). Drop it once the pinned base image includes the fix.
 # hadolint ignore=DL3008
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       python3 fontconfig fonts-dejavu-core fonts-liberation \
-      libexpat1 libltdl7 zlib1g libfreetype6 libfontconfig1 \
+      libexpat1 libltdl7 zlib1g libzstd1 libfreetype6 libfontconfig1 \
       libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libcairo2 libgd3 librsvg2-2 libwebp7 libann0 libgts-0.7-5t64 \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* \
     && echo /opt/graphviz/lib > /etc/ld.so.conf.d/graphviz.conf
