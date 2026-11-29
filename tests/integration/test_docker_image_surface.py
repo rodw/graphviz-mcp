@@ -142,10 +142,24 @@ async def test_bcomps_external_returns_one_string_per_block(docker_image_client:
     assert len(graphs) >= 2 and graphs == cli_graphs
 
 
-async def test_acyclic_exit_status_one_is_not_an_error(docker_image_client: Any, docker_image_server: Any) -> None:
-    exp = docker_image_server.cli("acyclic", ["-n"], CYCLE)
-    r = await call(docker_image_client, "acyclic", input=CYCLE, n=True)
-    assert not r.is_error and exp.returncode in (0, 1)
+@pytest.mark.parametrize(
+    ("src", "verdict"),
+    [("digraph { a -> b -> a }", "The graph has cycles."), ("digraph { a -> b }", "The graph is acyclic.")],
+)
+async def test_acyclic_n_reports_whether_there_are_cycles(docker_image_client: Any, src: str, verdict: str) -> None:
+    r = await call(docker_image_client, "acyclic", input=src, n=True)
+    assert not r.is_error and first_text(r) == verdict
+
+
+@pytest.mark.parametrize("selector", ["c", "my node", "#1", "#1-", "#0-1", "%2", "%2-3"])
+async def test_ccomps_extract_matches_the_cli(
+    docker_image_client: Any, docker_image_server: Any, selector: str
+) -> None:
+    src = 'graph { a -- b; c -- d -- e; f; "my node" -- g }'
+    exp = docker_image_server.cli("ccomps", [f"-X{selector}"], src)
+    r = await call(docker_image_client, "ccomps", input=src, X=selector)
+    graphs = [c.text for c in r.content if c.type == "text" and not c.text.startswith("[stderr]")]
+    assert not r.is_error and graphs and graphs == split_graphs(exp.stdout.decode())
 
 
 async def test_processing_tool_stderr_is_returned_as_its_own_block(

@@ -96,6 +96,9 @@ async def assert_tool_matches_cli(client: Any, name: str, run: Any) -> None:
         want = split_graphs(stdout) or ([stdout] if stdout.strip() else [])
     else:
         want = [stdout] if stdout.strip() else []
+    report = PROGRAMS[tool].status_report
+    if report is not None and args.get(report[0]):
+        want = [dict(report[1])[expected.returncode]]
     if not want and not stderr_shown:
         want = ["(no output)"]
     if tool == "gvmap":  # gvmap draws random boundary points: compare shape, not bytes
