@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "graphviz-mcp"
-version = "0.5.0"
-description = "An MCP service for the full Graphviz tool suite"
+version = "0.6.0"
+description = "An self-contained MCP service for the full Graphviz tool suite"
 readme = "README.md"
 requires-python = ">=3.13"
 license = { text = "MIT" }
