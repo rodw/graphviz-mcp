@@ -4,5 +4,10 @@
   "description": "Pins the CLI that validates and packs the MCP Bundle. Not shipped.",
   "devDependencies": {
     "@anthropic-ai/mcpb": "2.1.2"
+  },
+  "overrides": {
+    "@anthropic-ai/mcpb": {
+      "tmp": "0.2.7"
+    }
   }
 }
